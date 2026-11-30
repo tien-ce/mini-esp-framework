@@ -18,6 +18,10 @@
  *     int    system.elapsed_ms(since)   milliseconds from the tick 'since' to now, correct across the wrap
  *                                       (intervals up to about 24.8 days)
  *
+ *   Local time (NTP, synced once Wi-Fi is connected)
+ *     dict   system.time()              {year, month, day, hour, minute, second}; null before the first NTP sync
+ *     string system.time_text()         "YYYY-MM-DD HH:MM:SS"; null before the first NTP sync
+ *
  *   Scripts
  *     bool         system.run(path)     start the .ti file at path as a new script (its name is the path)
  *     bool         system.stop(name)    ask the script with that name to stop; false when none has that name
@@ -56,6 +60,7 @@
 #include "core/info.h"
 #include "cmd.h"
 #include "services/logger/log_task.h"
+#include "services/time/time_service.h"
 #include "scripting/ti_interpreter.h"
 #include "scripting/module/module_manager.h"
 
@@ -81,6 +86,8 @@ static value_t *system_restart(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_uptime_s(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_uptime_ms(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_elapsed_ms(ti_handle_t handle, value_t **argv, int argc);
+static value_t *system_time(ti_handle_t handle, value_t **argv, int argc);
+static value_t *system_time_text(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_run(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_stop(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_scripts(ti_handle_t handle, value_t **argv, int argc);
@@ -113,6 +120,8 @@ static const ti_builtin_def_t s_system_funcs[] = {
     { "uptime_s",     VAL_INT,    NULL,               0, system_uptime_s     },
     { "uptime_ms",    VAL_INT,    NULL,               0, system_uptime_ms    },
     { "elapsed_ms",   VAL_INT,    s_elapsed_params,   1, system_elapsed_ms   },
+    { "time",         VAL_DICT,   NULL,               0, system_time         },
+    { "time_text",    VAL_STRING, NULL,               0, system_time_text    },
     { "run",          VAL_BOOL,   s_run_params,       1, system_run          },
     { "stop",         VAL_BOOL,   s_stop_params,      1, system_stop         },
     { "scripts",      VAL_LIST,   NULL,               0, system_scripts      },
@@ -286,6 +295,57 @@ static value_t *system_elapsed_ms(ti_handle_t handle, value_t **argv, int argc) 
         diff = (uint32_t)INT_MAX;
     }
     return val_new_int((int)diff);
+}
+
+/*---- STATIC FUNCTIONS: LOCAL TIME ----*/
+
+/**
+ * @brief Function system.time(): local date and time from the system clock (kept by NTP, see time_service).
+ * @param handle Calling runtime handle, used to raise errors.
+ * @param argv Unused.
+ * @param argc Unused.
+ * @return Dict {year, month, day, hour, minute, second} (month 1..12); null before the first NTP sync;
+ *         NULL after raising an error.
+ */
+static value_t *system_time(ti_handle_t handle, value_t **argv, int argc) {
+    (void)argv;
+    (void)argc;
+
+    // Step 1: read the clock; not synced yet is a normal state, not a script mistake
+    TimeDate_t date;
+    if (!time_service_get_date(&date)) {
+        return val_new_null();
+    }
+
+    // Step 2: build the dict
+    value_t *time = val_new_dict();
+    if (time == NULL) {
+        ti_raise_error(handle, TI_ERR_NO_MEMORY, "system.time: out of memory");
+        return NULL;
+    }
+    info_set(time, "year",   val_new_int((int)date.year));
+    info_set(time, "month",  val_new_int((int)date.month));
+    info_set(time, "day",    val_new_int((int)date.day));
+    info_set(time, "hour",   val_new_int((int)date.hour));
+    info_set(time, "minute", val_new_int((int)date.minute));
+    info_set(time, "second", val_new_int((int)date.second));
+    return time;
+}
+
+/**
+ * @brief Function system.time_text(): local date and time as text, TIME_TEXT_FORMAT ("YYYY-MM-DD HH:MM:SS").
+ * @return String value; null before the first NTP sync.
+ */
+static value_t *system_time_text(ti_handle_t handle, value_t **argv, int argc) {
+    (void)handle;
+    (void)argv;
+    (void)argc;
+
+    char text[TIME_TEXT_SIZE];
+    if (!time_service_get_text(text, sizeof(text))) {
+        return val_new_null();
+    }
+    return val_new_string(text);
 }
 
 /*---- STATIC FUNCTIONS: SCRIPTS ----*/
