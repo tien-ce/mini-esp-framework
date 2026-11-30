@@ -26,7 +26,7 @@
 /*---- CONFIG ----*/
 
 #define MODBUS_TASK_STACK_SIZE   4096    /* Bytes, stack of each modbus_task (the answer buffer is in self) */
-#define MODBUS_TASK_PRIORITY     1
+#define MODBUS_TASK_PRIORITY     uxTaskPriorityGet(NULL)    /* Same as the calling script: methods run in its task */
 #define MODBUS_STOP_POLL_MS      10      /* Poll period for done when the script is stopped mid request */
 
 /*---- DEFINES ----*/
