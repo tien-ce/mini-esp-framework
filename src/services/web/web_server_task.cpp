@@ -4,6 +4,7 @@
 #include "core/core_log.h"
 #include "core/core_engine.h"
 #include "config.h"
+#include "core/task_priority.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <semphr.h>
@@ -140,7 +141,7 @@ void web_server_task_start(void) {
         "WebMonitorTask",
         4096,
         NULL,
-        3,
+        TASK_PRIORITY_WEB_MONITOR,
         NULL,
         1
     );

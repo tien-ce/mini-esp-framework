@@ -6,6 +6,7 @@
 #include "scripting/builtins/built_in.h"
 #include "scripting/module/module_manager.h"
 #include "TienInterpreter.h"
+#include "core/task_priority.h"
 #include <LittleFS.h>
 #include <HTTPClient.h>
 #include <freertos/semphr.h>
@@ -185,7 +186,7 @@ static void tien_run_cmd(const String &args) {
     } else {
         firstArg = cleanArg;
     }
-    tien_run_file(firstArg.c_str());
+    tien_run_file(firstArg.c_str(), TASK_PRIORITY_SCRIPT);
 }
 
 /** @brief CLI command handler for 'tien_stop <name>' command. */
@@ -230,7 +231,7 @@ static void interpreter_task(void *pvParameters) {
 /*                              PUBLIC FUNCTIONS                              */
 /* -------------------------------------------------------------------------- */
 
-bool tien_run_file(const char *path) {
+bool tien_run_file(const char *path, UBaseType_t priority) {
     if (!has_tien_extension(path)) {
         LOG_ERROR(String(path) + " is not a .ti file");
         return false;
@@ -243,15 +244,21 @@ bool tien_run_file(const char *path) {
         return false;
     }
     /* Use path like the name of script task */
-    bool started = tien_run_script(path, buffer);
+    bool started = tien_run_script(path, buffer, priority);
     free(buffer);
     return started;
 }
 
-bool tien_run_script(const char *name, const char *source_code) {
+bool tien_run_script(const char *name, const char *source_code, UBaseType_t priority) {
     /* Check the NULL pointer for safely */
     if (name == NULL || strlen(name) == 0 || source_code == NULL) {
         LOG_ERROR("Invalid script name or source code");
+        return false;
+    }
+    /* xTaskCreate asserts (the board resets) on a priority out of range: refuse it here */
+    if (priority >= configMAX_PRIORITIES) {
+        LOG_ERROR_STR("Invalid priority %u for task '%s', max %u", (unsigned)priority, name,
+                      (unsigned)(configMAX_PRIORITIES - 1));
         return false;
     }
 
@@ -265,6 +272,7 @@ bool tien_run_script(const char *name, const char *source_code) {
     /* Copy source code and name to avoid depent or the resource passed */
     strncpy(task->name, name, sizeof(task->name) - 1);
     task->name[sizeof(task->name) - 1] = '\0';
+    task->priority = priority;
     task->source_code = strdup(source_code);
     if (task->source_code == NULL) {
         free(task);
@@ -294,7 +302,7 @@ bool tien_run_script(const char *name, const char *source_code) {
     }
 
     /* Create new FreeRTOS task to run in background */
-    BaseType_t ret = xTaskCreate(interpreter_task, name, 8192, (void*)task, 1, NULL);
+    BaseType_t ret = xTaskCreate(interpreter_task, name, 8192, (void*)task, priority, NULL);
 
     /* Check if task creation failed, cleanup all allocated resources to avoid memory leaks */
     if (ret != pdPASS) {

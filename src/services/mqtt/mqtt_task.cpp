@@ -8,6 +8,7 @@
 #include "services/wifi/wifi_task.h"
 #include "config.h"
 #include "cmd.h"
+#include "core/task_priority.h"
 
 #include <WiFi.h>
 #include <semphr.h>
@@ -660,7 +661,7 @@ void mqtt_task_start() {
         "MqttTask",
         6144,
         NULL,
-        3,
+        TASK_PRIORITY_MQTT,
         NULL,
         1
     );

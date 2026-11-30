@@ -23,7 +23,10 @@
  *     string system.time_text()         "YYYY-MM-DD HH:MM:SS"; null before the first NTP sync
  *
  *   Scripts
- *     bool         system.run(path)     start the .ti file at path as a new script (its name is the path)
+ *     bool         system.run(path, priority)
+ *                                       start the .ti file at path as a new script (its name is the path) with that
+ *                                       FreeRTOS priority: 2 is the usual one, up to 3 recommended (above it a script
+ *                                       that never waits starves the services); raises when out of 0 .. 24
  *     bool         system.stop(name)    ask the script with that name to stop; false when none has that name
  *     list string  system.scripts()     names of the running scripts
  *
@@ -103,8 +106,8 @@ static SemaphoreHandle_t s_subs_lock = NULL;    /* Written by script threads, re
 
 /** elapsed_ms(since). */
 static const param_t s_elapsed_params[] = { PARAM_INT("since"), };
-/** run(path). */
-static const param_t s_run_params[] = { PARAM_STRING("path"), };
+/** run(path, priority). */
+static const param_t s_run_params[] = { PARAM_STRING("path"), PARAM_INT("priority"), };
 /** stop(name). */
 static const param_t s_stop_params[] = { PARAM_STRING("name"), };
 /** subscribe(handler). */
@@ -122,7 +125,7 @@ static const ti_builtin_def_t s_system_funcs[] = {
     { "elapsed_ms",   VAL_INT,    s_elapsed_params,   1, system_elapsed_ms   },
     { "time",         VAL_DICT,   NULL,               0, system_time         },
     { "time_text",    VAL_STRING, NULL,               0, system_time_text    },
-    { "run",          VAL_BOOL,   s_run_params,       1, system_run          },
+    { "run",          VAL_BOOL,   s_run_params,       2, system_run          },
     { "stop",         VAL_BOOL,   s_stop_params,      1, system_stop         },
     { "scripts",      VAL_LIST,   NULL,               0, system_scripts      },
     { "subscribe",    VAL_VOID,   s_subscribe_params, 1, system_subscribe    },
@@ -351,16 +354,27 @@ static value_t *system_time_text(ti_handle_t handle, value_t **argv, int argc) {
 /*---- STATIC FUNCTIONS: SCRIPTS ----*/
 
 /**
- * @brief Function system.run(string path): start the .ti file at path as a new script.
+ * @brief Function system.run(string path, int priority): start the .ti file at path as a new script.
  * @details The script's name is its path (also used by its 'import' lines). A compile error is logged by the new
  *          script's task after this returns, so true only means the script was started.
- * @param argv Arguments: (path). Owned by the interpreter, only read.
- * @return Bool value: false when the file is not a .ti file, cannot be read, or a script with that name runs already.
+ *          Any priority FreeRTOS accepts is allowed: TASK_PRIORITY_LEVEL_SERVICE and below is only a recommendation.
+ * @param handle Calling runtime handle, used to raise errors.
+ * @param argv Arguments: (path, priority). Owned by the interpreter, only read.
+ * @param argc Argument count (unused).
+ * @return Bool value: false when the file is not a .ti file, cannot be read, or a script with that name runs already;
+ *         NULL after raising an error (priority out of 0 .. configMAX_PRIORITIES - 1).
  */
 static value_t *system_run(ti_handle_t handle, value_t **argv, int argc) {
-    (void)handle;
     (void)argc;
-    return val_new_bool(tien_run_file(argv[0]->string_val));
+    int priority = argv[1]->int_val;
+
+    // A priority FreeRTOS cannot create a task with is a script mistake
+    if (priority < 0 || priority >= configMAX_PRIORITIES) {
+        ti_raise_error(handle, TI_ERR_INVALID_ARG, "system.run: priority %d out of range 0 .. %d", priority,
+                       configMAX_PRIORITIES - 1);
+        return NULL;
+    }
+    return val_new_bool(tien_run_file(argv[0]->string_val, (UBaseType_t)priority));
 }
 
 /**

@@ -4,6 +4,7 @@
 #include "services/ota/ota_session.h"
 #include "core/core_log.h"
 #include "services/logger/log_task.h"
+#include "core/task_priority.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Update.h>
@@ -156,7 +157,7 @@ static void scheduleOtaRestart() {
         vTaskDelay(pdMS_TO_TICKS(OTA_RESTART_DELAY_MS));
         postIncomingCommand(CMD_RESTART);
         vTaskDelete(NULL);
-    }, "ota_restart_task", 2048, NULL, 1, NULL);
+    }, "ota_restart_task", 2048, NULL, TASK_PRIORITY_WEB_DEFERRED, NULL);
 }
 
 /**

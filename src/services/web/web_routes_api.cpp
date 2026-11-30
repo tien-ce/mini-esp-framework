@@ -9,6 +9,7 @@
 #include "core/core_log.h"
 #include "services/logger/log_task.h"
 #include "config.h"
+#include "core/task_priority.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
@@ -62,7 +63,7 @@ static void handleSaveConfigBody(AsyncWebServerRequest *request, uint8_t *data, 
             delete a;
             postIncomingCommand(CMD_RESTART);
             vTaskDelete(NULL);
-        }, "save_wifi_task", 4096, args, 1, NULL);
+        }, "save_wifi_task", 4096, args, TASK_PRIORITY_WEB_DEFERRED, NULL);
     } else {
         request->send(400, "text/plain", "Invalid JSON Payload");
     }
@@ -93,7 +94,7 @@ static void handleRestart(AsyncWebServerRequest *request) {
     xTaskCreate([](void *arg) {
         postIncomingCommand(CMD_RESTART);
         vTaskDelete(NULL);
-    }, "deferred_restart", 2048, NULL, 1, NULL);
+    }, "deferred_restart", 2048, NULL, TASK_PRIORITY_WEB_DEFERRED, NULL);
 }
 
 /** @brief Handles HTTP POST request to save module GPIO pin configuration ("/saveModule"). */
@@ -112,7 +113,7 @@ static void handleSaveModule(AsyncWebServerRequest *request) {
         pin_config_save();
         postIncomingCommand(CMD_RESTART);
         vTaskDelete(NULL);
-    }, "save_restart_task", 4096, NULL, 1, NULL);
+    }, "save_restart_task", 4096, NULL, TASK_PRIORITY_WEB_DEFERRED, NULL);
 }
 
 /** @brief Handles HTTP GET request for sensor telemetry data ("/api/telemetry"). */
@@ -307,7 +308,7 @@ static void handleSaveWifi(AsyncWebServerRequest *request) {
         delete a;
         postIncomingCommand(CMD_RESTART);
         vTaskDelete(NULL);
-    }, "save_wifi_task", 4096, args, 1, NULL);
+    }, "save_wifi_task", 4096, args, TASK_PRIORITY_WEB_DEFERRED, NULL);
 }
 
 /** @brief Handles HTTP POST form submission for MQTT broker settings ("/saveMqtt"). */
@@ -342,7 +343,7 @@ static void handleSaveMqtt(AsyncWebServerRequest *request) {
         delete a;
         postIncomingCommand(CMD_RESTART);
         vTaskDelete(NULL);
-    }, "save_mqtt_task", 4096, args, 1, NULL);
+    }, "save_mqtt_task", 4096, args, TASK_PRIORITY_WEB_DEFERRED, NULL);
 }
 
 /* -------------------------------------------------------------------------- */

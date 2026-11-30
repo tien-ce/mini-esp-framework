@@ -23,7 +23,13 @@ static value_t *built_in_is_none(ti_handle_t handle, value_t **argv, int argc)
     }
 }
 
-/** @brief Built-in delay function to pause script execution for N milliseconds. */
+#define DELAY_FOREVER           (-1)        // delay(-1): wait until the script is stopped
+#define DELAY_FOREVER_SLICE_MS  60000       // Length of one ti_wait call of delay(-1)
+
+/**
+ * @brief Built-in delay(ms): pause the script for ms milliseconds, or until it is stopped when ms is DELAY_FOREVER.
+ *        Other values <= 0 return at once.
+ */
 static value_t *built_in_delay(ti_handle_t handle, value_t **argv, int argc) {
     if (argc != 1 || argv == NULL || argv[0] == NULL) {
         ti_raise_error(handle, TI_ERR_INVALID_ARG, "%s: Invalid argument count, expect 1", BUILTIN_DELAY);
@@ -33,7 +39,11 @@ static value_t *built_in_delay(ti_handle_t handle, value_t **argv, int argc) {
     // Its status (TI_ERR_INTERRUPTED when the script is stopped, stale handle) needs no handling: the script ends by itself.
     switch (argv[0]->type) {
         case VAL_INT:
-            if (argv[0]->int_val > 0) {
+            if (argv[0]->int_val == DELAY_FOREVER) {
+                // ti_wait returns TI_OK when its time is up, anything else (stopped, stale handle) ends the wait
+                while (ti_wait(handle, DELAY_FOREVER_SLICE_MS) == TI_OK) {
+                }
+            } else if (argv[0]->int_val > 0) {
                 ti_wait(handle, (uint32_t)argv[0]->int_val);
             }
             break;

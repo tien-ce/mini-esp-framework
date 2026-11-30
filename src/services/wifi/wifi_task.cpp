@@ -5,6 +5,7 @@
 #include "services/wifi/wifi_task.h"
 #include "services/logger/log_task.h"
 #include "services/time/time_service.h"
+#include "core/task_priority.h"
 #include <ESP32Ping.h>
 #include <semphr.h>
 
@@ -587,7 +588,7 @@ void wifi_task_start(void) {
         "WifiTask",
         4096,
         NULL,
-        3,
+        TASK_PRIORITY_WIFI,
         NULL,
         1
     );

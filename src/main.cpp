@@ -15,6 +15,7 @@
 #include "core/core_engine.h"
 #include "services/services.h"
 #include "scripting/ti_interpreter.h"
+#include "core/task_priority.h"
 
 /* -------------------------------------------------------------------------- */
 /*                              PUBLIC FUNCTIONS                              */
@@ -40,7 +41,7 @@ void setup() {
     CoreState_SetMode(SYS_NORMAL);
 
     // 5. Application Layer: run user init script
-    tien_run_file("/init.ti");
+    tien_run_file("/init.ti", TASK_PRIORITY_SCRIPT);
 
     Serial.println("=== Initialization Complete & Multitasking System Running ===\n");
 }
