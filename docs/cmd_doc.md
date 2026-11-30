@@ -149,7 +149,36 @@ Displays complete WiFi configuration and live connection status.
 
 ---
 
-## 4. Interpreter Command
+## 4. Time Commands
+
+### `TIME`
+Logs the local date and time, or a warning when the clock is not synced with NTP yet.
+- **Prototype / Syntax**: `TIME`
+- **Arguments**: None.
+- **Example**:
+  ```text
+  TIME
+  ```
+  Output: `Time: 2026-11-30 14:30:05`, or `Time: not synced with NTP yet`.
+
+### `TIME_NTP_SERVER`
+Queries or updates the NTP server in NVS. Default: `TIME_NTP_SERVER` of the firmware config.
+- **Prototype / Syntax**: `TIME_NTP_SERVER` or `TIME_NTP_SERVER: <server>`
+- **Arguments**:
+  - `server` (`string`): Name or IP of the NTP server, at most 63 characters. Use a LAN server (for example the
+    company domain controller) when the network has no internet.
+- **Behavior**: The new server is used at once when WiFi is connected (SNTP restarts, no board restart needed),
+  otherwise at the next WiFi connection. The clock keeps its value meanwhile, so `TIME` does not show whether the
+  new server answers.
+- **Example**:
+  ```text
+  TIME_NTP_SERVER: pool.ntp.org
+  TIME_NTP_SERVER
+  ```
+
+---
+
+## 5. Interpreter Command
 
 ### `tien`
 Executes a `.ti` script file stored on the LittleFS flash storage inside a background FreeRTOS task.
@@ -164,7 +193,7 @@ Executes a `.ti` script file stored on the LittleFS flash storage inside a backg
 
 ---
 
-## 5. Hardware Driver Commands
+## 6. Hardware Driver Commands
 
 ### `RELAY1` / `RELAY2` / `RELAY3`
 Controls the specified hardware relay output channel.

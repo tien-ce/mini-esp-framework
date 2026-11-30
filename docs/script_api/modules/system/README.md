@@ -12,6 +12,7 @@ import system;
 | :--- | :--- |
 | [Device](#device) | `info`, `free_heap`, `reset_reason`, `restart` |
 | [Time since boot](#time-since-boot) | `uptime_s`, `uptime_ms`, `elapsed_ms` |
+| [Local time](#local-time) | `time`, `time_text` |
 | [Scripts](#scripts) | `run`, `stop`, `scripts` |
 | [Signals](#signals) | `subscribe`, `unsubscribe`, `SIG_xxx` |
 
@@ -41,6 +42,39 @@ int start = system.uptime_ms();
 // ...
 if (system.elapsed_ms(start) >= 5000) {
     start = system.uptime_ms();
+}
+```
+
+## Local time
+
+The date and time from an NTP server. The firmware asks the server each time Wi-Fi connects, then again every hour by
+itself. Between two answers the chip's own clock keeps the time, so these functions never wait for the network.
+
+| Function | Returns | Description |
+| :--- | :--- | :--- |
+| `time()` | `dict` | `year`, `month` (1 .. 12), `day`, `hour` (0 .. 23), `minute`, `second` (int). `null` before the first NTP answer |
+| `time_text()` | `string` | `"YYYY-MM-DD HH:MM:SS"`, for example `"2026-11-30 14:30:05"`. `null` before the first NTP answer |
+
+- The time is local time: UTC plus `TIME_GMT_OFFSET_S` of the firmware config (Vietnam: GMT+7).
+- `null` is normal for a few seconds after Wi-Fi connects, and stays `null` while the NTP server cannot be reached.
+- Once set, the time stays valid after Wi-Fi is lost, until the board restarts.
+- The NTP server is set with the `TIME_NTP_SERVER` command (see [cmd_doc.md](../../../cmd_doc.md)).
+
+Check for `null` before using the result. A variable holding `null` cannot be assigned again, so put the fallback in a
+function:
+
+```c
+string time_or_zero() {
+    string text = system.time_text();
+    if (text == null) {
+        return "0000-00-00 00:00:00";
+    }
+    return text;
+}
+
+dict now = system.time();
+if (now != null) {
+    print("Hour: ", now["hour"]);
 }
 ```
 
