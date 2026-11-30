@@ -35,7 +35,27 @@ print_debug(value, ...);
 
 ### `void delay(int ms)`
 
-Pauses the script for `ms` milliseconds. A value `<= 0` returns at once. Events, signal handlers and other scripts keep running during the wait.
+Pauses the script for `ms` milliseconds. Events, signal handlers and other scripts keep running during the wait.
+
+| `ms` | Wait |
+| :--- | :--- |
+| `> 0` | `ms` milliseconds |
+| `-1` | Until the script is stopped |
+| `0`, other values `< 0` | None, returns at once |
+
+`delay(-1)` keeps a script alive that only reacts to events, without a `while (true)` loop:
+
+```c
+import hardware as hw;
+
+void on_object(int duration_ms) {
+    print("Object: ", duration_ms, " ms");
+}
+
+handle photo = hw.PE_SENSOR();
+photo.open(1, on_object);
+delay(-1);    // on_object runs on each object until the script is stopped
+```
 
 ## Files
 
@@ -107,4 +127,4 @@ They still work, but new scripts should use the replacement.
 | `is_none(value)` | `value == null` | |
 | `get_device_info()` | [`system.info()`](modules/system/README.md) | Also has network fields: `ip`, `hostname`, `ssid`, `wifi_connected`, `rssi`, `mqtt_connected`, `mac`, plus `model`, `fw_version`, `uptime`, `free_heap` |
 | `get_device_ip()` | no replacement yet | Current IP, `""` when not connected |
-| `run_script(name, code)`, `script_run(name, code)` | [`system.run(path)`](modules/system/README.md) | Runs source code from a string. Always returns `true`, even when the script did not start |
+| `run_script(name, code)`, `script_run(name, code)` | [`system.run(path, priority)`](modules/system/README.md) | Runs source code from a string. Always returns `true`, even when the script did not start |

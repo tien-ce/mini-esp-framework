@@ -82,14 +82,27 @@ if (now != null) {
 
 | Function | Returns | Description |
 | :--- | :--- | :--- |
-| `run(string path)` | `bool` | Start a `.ti` file as a new script. Its name is its path |
+| `run(string path, int priority)` | `bool` | Start a `.ti` file as a new script, with the FreeRTOS task priority `priority`. Its name is its path |
 | `stop(string name)` | `bool` | Ask the script to stop. `false` when no script has that name |
 | `scripts()` | `list string` | Names of the running scripts |
 
 - `run` returns `false` when the file is not a `.ti` file, cannot be read, or a script with that name already runs.
+- `run` raises an error when `priority` is outside `0 .. 24`.
 - `true` only means the script was started: a compile error appears later in the log.
 - Script names are limited to 31 characters and at most 10 scripts run at once.
 - A script stops at its next safe point, not instantly.
+
+### Priority
+
+| Priority | Tasks |
+| :--- | :--- |
+| 6 | Hardware: signal dispatcher |
+| 3 | Services: Wi-Fi, web, MQTT, commands, log output |
+| 2 | Scripts: `init.ti`, scripts started from the command line or by `run_script` |
+
+- Use `2` like the other scripts. Up to `3` is recommended.
+- Tasks with the same priority take turns. A task with a higher priority runs first, and lower ones wait until it waits (`delay`, `recv`, ...).
+- A script above `3` that never waits stops Wi-Fi, web, MQTT and the log.
 
 ## Signals
 

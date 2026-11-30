@@ -24,7 +24,7 @@ main.ti  --- request queue --->  worker.ti
 ```
 
 - The worker sleeps in `recv(-1)` until it gets a job.
-- The main script starts the worker with [`system.run(path)`](../system/README.md).
+- The main script starts the worker with [`system.run(path, priority)`](../system/README.md).
 - A signal handler may call `send()`, because it never waits.
 
 ## Example
