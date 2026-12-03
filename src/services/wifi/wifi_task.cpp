@@ -7,7 +7,7 @@
 #include "services/time/time_service.h"
 #include "core/task_priority.h"
 #include <ESP32Ping.h>
-#include <semphr.h>
+#include <freertos/semphr.h>
 
 /* -------------------------------------------------------------------------- */
 /*                              STATIC VARIABLES                              */

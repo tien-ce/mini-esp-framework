@@ -4,8 +4,8 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
-#include <FreeRTOS.h>
-#include <semphr.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 /* -------------------------------------------------------------------------- */
 /*                        NVS GENERIC CONFIG MANAGER API                      */

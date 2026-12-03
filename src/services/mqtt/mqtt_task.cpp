@@ -11,7 +11,7 @@
 #include "core/task_priority.h"
 
 #include <WiFi.h>
-#include <semphr.h>
+#include <freertos/semphr.h>
 #include <esp_mac.h>
 
 #ifdef USE_MQTT

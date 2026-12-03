@@ -7,7 +7,7 @@
 #include "core/task_priority.h"
 #include <Arduino.h>
 #include <WiFi.h>
-#include <semphr.h>
+#include <freertos/semphr.h>
 
 /* -------------------------------------------------------------------------- */
 /*                              STATIC VARIABLES                              */
