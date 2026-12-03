@@ -186,6 +186,42 @@ static const BoardPinDef BOARD_PINS[] = {
     {18, "GPIO18", "None",    false},
     {21, "GPIO21", "None",    false},
 };
+#elif BOARD == BOARD_PLC_WROOM32
+/* ESP32-WROOM-32U PLC board: 4 relays, 4 NPN inputs, RS232, RS485, W5500 LAN, SD card */
+static const BoardPinDef BOARD_PINS[] = {
+    /* Programming port USB PRG (UART0 + boot): not for user functions */
+    {0,  "GPIO0",  "BOOT",      true},
+    {1,  "GPIO1",  "UART0_TX",  true},
+    {3,  "GPIO3",  "UART0_RX",  true},
+    /* Ethernet W5500 and SD card share the SPI bus */
+    {19, "GPIO19", "ETH_MISO",  true},
+    {23, "GPIO23", "ETH_MOSI",  true},
+    {18, "GPIO18", "ETH_SCLK",  true},
+    {4,  "GPIO4",  "ETH_CS",    true},
+    {32, "GPIO32", "ETH_INT",   true},
+    {33, "GPIO33", "ETH_RST",   true},
+    {5,  "GPIO5",  "SD_CS",     true},
+    /* 4 relay outputs */
+    {25, "GPIO25", "None",      false},
+    {26, "GPIO26", "None",      false},
+    {27, "GPIO27", "None",      false},
+    {14, "GPIO14", "None",      false},
+    /* NPN transistor output (GPIO12 is a strapping pin: must be low at boot) */
+    {12, "GPIO12", "None",      false},
+    /* Status LED and buzzer */
+    {13, "GPIO13", "None",      false},
+    /* 4 NPN digital inputs (input only pins) */
+    {35, "GPIO35", "None",      false},
+    {34, "GPIO34", "None",      false},
+    {39, "GPIO39", "None",      false},
+    {36, "GPIO36", "None",      false},
+    /* I2C header */
+    {21, "GPIO21", "None",      false},
+    {22, "GPIO22", "None",      false},
+    /* RS232 (DB9): RX 15, TX 2 */
+    {15, "GPIO15", "None",      false},
+    {2,  "GPIO2",  "None",      false},
+};
 #endif
 
 #define BOARD_PIN_COUNT (sizeof(BOARD_PINS) / sizeof(BOARD_PINS[0]))
