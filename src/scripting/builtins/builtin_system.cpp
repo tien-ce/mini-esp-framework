@@ -7,22 +7,6 @@
 #include "services/wifi/wifi_task.h"
 #include <Arduino.h>
 
-static value_t *built_in_is_none(ti_handle_t handle, value_t **argv, int argc)
-{
-    if (argc != 1 || argv == NULL) {
-        ti_raise_error(handle, TI_ERR_INVALID_ARG, "%s: Expect 1 variable", BUILTIN_IS_NONE);
-        return NULL;
-    }
-    if (argv[0] == NULL || argv[0]->type == VAL_NULL)
-    {
-      return val_new_bool(true);
-    }
-    else
-    {
-      return val_new_bool(false);
-    }
-}
-
 #define DELAY_FOREVER           (-1)        // delay(-1): wait until the script is stopped
 #define DELAY_FOREVER_SLICE_MS  60000       // Length of one ti_wait call of delay(-1)
 
@@ -108,6 +92,5 @@ void builtin_system_init(void) {
     static param_t delay_params[] = { { VAL_INT, (char*)"ms" } };
     register_builtin_function(BUILTIN_GET_DEVICE_IP, VAL_STRING, NULL, 0, built_in_get_device_ip);
     register_builtin_function(BUILTIN_GET_DEVICE_INFO, VAL_DICT, NULL, 0, built_in_get_device_info);
-    register_builtin_function(BUILTIN_IS_NONE, VAL_BOOL, NULL, -1, built_in_is_none);
     register_builtin_function(BUILTIN_DELAY, VAL_VOID, delay_params, 1, built_in_delay);
 }
