@@ -143,7 +143,7 @@ The subscription ends by itself when the script ends. A handler with the wrong p
 
 **Sync signals** make the web or MQTT task wait for the handler (up to 200 ms to reach it). Inside these branches:
 
-- Do only quick RAM work: read variables, call `mqtt_update(...)` or `web_ui_update(...)`.
+- Do only quick RAM work: read variables, call `network.mqtt_update_telemetry(...)` or `web_ui_update(...)`.
 - Do **not** call `delay()`, HTTP, file access, Modbus or long loops.
 - Keep the call depth shallow: the handler runs on the stack of the task that raised the signal.
 

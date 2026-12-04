@@ -21,7 +21,7 @@ import storage;
 | :--- | :--- |
 | A setpoint, a counter, a calibration value | `nvs` |
 | A log or any text that grows | `file` |
-| Read or replace a whole file in one call | Global [`file_read` / `file_write`](../../global_functions.md#files) |
+| Read a whole file in one call | Global [`file_read`](../../global_functions.md#files) |
 
 ## Examples
 

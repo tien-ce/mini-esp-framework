@@ -36,9 +36,9 @@ Reading a name tells you what it is:
 | [`storage`](modules/storage/README.md) | Data that survives a restart | [`NVS()`](modules/storage/nvs.md), [`FILE()`](modules/storage/file.md) | none |
 | [`ipc`](modules/ipc/README.md) | Links between scripts | [`QUEUE()`](modules/ipc/queue.md) | none |
 | [`system`](modules/system/README.md) | Device, time, scripts, firmware signals | none | device info, uptime, local time (NTP), run / stop, signals |
-| [`network`](modules/network/README.md) | Requests to other machines | [`HTTP()`](modules/network/http.md) | none |
+| [`network`](modules/network/README.md) | Requests to other machines, MQTT | [`HTTP()`](modules/network/http.md) | MQTT telemetry, client attributes, RPC |
 
-Functions that need no import (`print`, `delay`, `http_post`, `mqtt_update`, ...) are in [Global functions](global_functions.md).
+Functions that need no import (`print`, `delay`, `file_read`, `web_ui_update`, ...) are in [Global functions](global_functions.md).
 
 Runnable scripts for each module are in [`examples/`](../../examples).
 

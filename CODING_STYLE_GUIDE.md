@@ -66,7 +66,7 @@ All native built-in functions registered to the Tien interpreter (`native_fn_t` 
 
 ### 5.3. Multi-Value Return Convention (HTTP / Compound Results)
 - For built-in operations that need to return multiple holding values (such as HTTP status code and response payload body), encode the result into a structured JSON string (`{"code": <status_code>, "payload": "<response_string>"}`) and return via `val_new_string()`.
-- Scripts consume individual fields cleanly using the built-in `get_json()` function.
+- Scripts consume individual fields cleanly using the language built-in `from_json()`.
 
 ---
 
