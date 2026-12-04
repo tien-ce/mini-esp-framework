@@ -32,7 +32,8 @@ bool mqtt_init();
 /**
  * @brief Thread-safe API to add a telemetry key-value pair to the MQTT payload.
  *
- * Supported value types: int, float, double, bool, const char*, char*, String.
+ * Supported value types: int, float, bool, const char* (another type: link error, add its
+ * instantiation in mqtt_task.cpp).
  * Must not be called while the caller already holds the MQTT mutex.
  *
  * @param[in] key   Telemetry field name.
@@ -50,7 +51,8 @@ bool mqtt_add_telemetry(const String &key, T value);
  * Never waits on the network: it only stores the value. When the value differs from the stored
  * one it raises a "changed" flag; the MQTT task tests that flag about once per second and then
  * publishes ALL attributes in one message (also again after every reconnect).
- * Supported value types: int, float, double, bool, const char*, char*, String.
+ * Supported value types: int, float, bool, const char*, String (another type: link error, add
+ * its instantiation in mqtt_task.cpp).
  * Must not be called while the caller already holds the MQTT mutex.
  *
  * @param[in] key   Attribute name, not empty.
@@ -61,24 +63,35 @@ bool mqtt_add_telemetry(const String &key, T value);
 template <typename T>
 bool mqtt_set_attribute(const String &key, T value);
 
+/* -------------------------------------------------------------------------- */
+/*                                  RPC API                                   */
+/* -------------------------------------------------------------------------- */
+
 /**
- * @brief Sends an alarm to the central monitor: IOT-MONITOR/<DEVICE_ID>/ALARM/<code> (retained).
+ * @brief Handles one RPC request IOT-MONITOR/<DEVICE_ID>/RPC/REQ/<id>; runs on the MQTT task.
  *
- * Safe from any task and never blocks: it only queues a copy, the MQTT task publishes it at once
- * when connected, or later after a reconnect. The alarm stays on the monitor until someone
- * acknowledges it there.
+ * After it returns, the MQTT task publishes RPC/RES/<id> {"ok": <return value>, "msg": <msg>}.
+ * The MQTT task waits for it: answer fast (docs/mqtt_convention.md: under 1..2 s).
  *
- * @param[in] code   Alarm code, the last topic level, e.g. "MODBUS_READ". Not empty, at most 23
- *                   characters, no '/', '+', '#' or space.
- * @param[in] msg    Text for people (cut at 95 characters). NULL = "".
- * @param[in] source Who raised it, e.g. a script or driver name (cut at 23 characters). NULL = "".
- * @param[in] level  Severity as free text chosen by the caller, e.g. "warning", "critical"
- *                   (cut at 15 characters). NULL = "".
- * @param[in] active true: the problem is happening. false: it is gone, waiting for acknowledgement.
- * @return true (OK) when queued; false (ERROR) for an invalid code, a full queue, or a build
- *         without MQTT.
+ * @param[in]  id       The part of the topic after RPC/REQ/ (valid until the handler returns).
+ * @param[in]  payload  Request JSON {"method", "params"}, NOT NUL-terminated, valid until the
+ *                      handler returns: copy it to keep it.
+ * @param[in]  length   Payload length in bytes.
+ * @param[out] msg      Reason when refused ("unknown method", "bad params", "busy"...); "" on entry.
+ *                      Write it with strlcpy(msg, text, msg_size): a longer text is cut.
+ * @param[in]  msg_size Size of msg in bytes, including NUL.
+ * @return true = done or accepted ("ok": true), false = refused ("ok": false).
  */
-bool mqtt_alarm_publish(const char *code, const char *msg, const char *source, const char *level, bool active);
+typedef bool (*mqtt_rpc_handler_t)(const char *id, const uint8_t *payload, unsigned int length,
+                                   char *msg, size_t msg_size);
+
+/**
+ * @brief Sets the RPC handler; any task, any time. A request being handled at that moment still
+ *        uses the old handler, the next one uses the new.
+ *
+ * @param[in] handler Handler; NULL = every request is answered {"ok": false, "msg": "unknown method"}.
+ */
+void mqtt_set_rpc_handler(mqtt_rpc_handler_t handler);
 
 /* -------------------------------------------------------------------------- */
 /*                              CORE ENGINE API                               */

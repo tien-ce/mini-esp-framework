@@ -1,3 +1,5 @@
+#include "config.h"
+#ifdef USE_MQTT
 #include <Arduino.h>
 #include "scripting/builtins/built_in.h"
 #include "TienInterpreter.h"
@@ -135,36 +137,10 @@ static value_t *built_in_mqtt_set_attribute(ti_handle_t handle, value_t **argv, 
     return val_new_bool(ok);
 }
 
-/**
- * @brief Send an alarm to the central monitor (wraps mqtt_alarm_publish()).
- * @param argv Arguments: (string code, string msg, string source, string level, bool active).
- * @param argc Argument count (must be 5).
- * @return Boolean value_t: true (OK) when queued, false (ERROR) otherwise.
- */
-static value_t *built_in_mqtt_alarm(ti_handle_t handle, value_t **argv, int argc) {
-    /* Step 1: Validate arguments: four strings and a bool */
-    bool valid = (argc == 5 && argv != NULL);
-    for (int i = 0; valid && i < 4; i++) {
-        valid = argv[i] != NULL && argv[i]->type == VAL_STRING;
-    }
-    valid = valid && argv[4] != NULL && argv[4]->type == VAL_BOOL;
-    if (!valid) {
-        ti_raise_error(handle, TI_ERR_INVALID_ARG, "mqtt_alarm: expect (string code, string msg, string source, string level, bool active)");
-        return NULL;
-    }
-
-    /* Step 2: Queue it; the MQTT task publishes it */
-    bool ok = mqtt_alarm_publish(argv[0]->string_val ? (const char *)argv[0]->string_val : "",
-                                 argv[1]->string_val ? (const char *)argv[1]->string_val : "",
-                                 argv[2]->string_val ? (const char *)argv[2]->string_val : "",
-                                 argv[3]->string_val ? (const char *)argv[3]->string_val : "",
-                                 argv[4]->bool_val);
-    return val_new_bool(ok);
-}
-
 void builtin_mqtt_init(void) {
     /* NULL params and argc = -1 bypass static type checking to allow runtime polymorphism */
     register_builtin_function("mqtt_update", VAL_BOOL, NULL, -1, built_in_mqtt_update);
-    register_builtin_function("mqtt_alarm", VAL_BOOL, NULL, -1, built_in_mqtt_alarm);
     register_builtin_function("mqtt_set_attribute", VAL_BOOL, NULL, -1, built_in_mqtt_set_attribute);
 }
+
+#endif
