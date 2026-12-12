@@ -12,6 +12,7 @@ import system;
 | :--- | :--- |
 | [Device](#device) | `info`, `free_heap`, `reset_reason`, `restart` |
 | [Time since boot](#time-since-boot) | `uptime_s`, `uptime_ms`, `elapsed_ms` |
+| [Local time](#local-time) | `time`, `time_text` |
 | [Scripts](#scripts) | `run`, `stop`, `scripts` |
 | [Signals](#signals) | `subscribe`, `unsubscribe`, `SIG_xxx` |
 
@@ -44,18 +45,64 @@ if (system.elapsed_ms(start) >= 5000) {
 }
 ```
 
+## Local time
+
+The date and time from an NTP server. The firmware asks the server each time Wi-Fi connects, then again every hour by
+itself. Between two answers the chip's own clock keeps the time, so these functions never wait for the network.
+
+| Function | Returns | Description |
+| :--- | :--- | :--- |
+| `time()` | `dict` | `year`, `month` (1 .. 12), `day`, `hour` (0 .. 23), `minute`, `second` (int). `null` before the first NTP answer |
+| `time_text()` | `string` | `"YYYY-MM-DD HH:MM:SS"`, for example `"2026-11-30 14:30:05"`. `null` before the first NTP answer |
+
+- The time is local time: UTC plus `TIME_GMT_OFFSET_S` of the firmware config (Vietnam: GMT+7).
+- `null` is normal for a few seconds after Wi-Fi connects, and stays `null` while the NTP server cannot be reached.
+- Once set, the time stays valid after Wi-Fi is lost, until the board restarts.
+- The NTP server is set with the `TIME_NTP_SERVER` command (see [cmd_doc.md](../../../cmd_doc.md)).
+
+Check for `null` before using the result. A variable holding `null` cannot be assigned again, so put the fallback in a
+function:
+
+```c
+string time_or_zero() {
+    string text = system.time_text();
+    if (text == null) {
+        return "0000-00-00 00:00:00";
+    }
+    return text;
+}
+
+dict now = system.time();
+if (now != null) {
+    print("Hour: ", now["hour"]);
+}
+```
+
 ## Scripts
 
 | Function | Returns | Description |
 | :--- | :--- | :--- |
-| `run(string path)` | `bool` | Start a `.ti` file as a new script. Its name is its path |
+| `run(string path, int priority)` | `bool` | Start a `.ti` file as a new script, with the FreeRTOS task priority `priority`. Its name is its path |
 | `stop(string name)` | `bool` | Ask the script to stop. `false` when no script has that name |
 | `scripts()` | `list string` | Names of the running scripts |
 
 - `run` returns `false` when the file is not a `.ti` file, cannot be read, or a script with that name already runs.
+- `run` raises an error when `priority` is outside `0 .. 24`.
 - `true` only means the script was started: a compile error appears later in the log.
 - Script names are limited to 31 characters and at most 10 scripts run at once.
 - A script stops at its next safe point, not instantly.
+
+### Priority
+
+| Priority | Tasks |
+| :--- | :--- |
+| 6 | Hardware: signal dispatcher |
+| 3 | Services: Wi-Fi, web, MQTT, commands, log output |
+| 2 | Scripts: `init.ti`, scripts started from the command line or by `run_script` |
+
+- Use `2` like the other scripts. Up to `3` is recommended.
+- Tasks with the same priority take turns. A task with a higher priority runs first, and lower ones wait until it waits (`delay`, `recv`, ...).
+- A script above `3` that never waits stops Wi-Fi, web, MQTT and the log.
 
 ## Signals
 
@@ -96,7 +143,7 @@ The subscription ends by itself when the script ends. A handler with the wrong p
 
 **Sync signals** make the web or MQTT task wait for the handler (up to 200 ms to reach it). Inside these branches:
 
-- Do only quick RAM work: read variables, call `mqtt_update(...)` or `web_ui_update(...)`.
+- Do only quick RAM work: read variables, call `network.mqtt_update_telemetry(...)` or `web_ui_update(...)`.
 - Do **not** call `delay()`, HTTP, file access, Modbus or long loops.
 - Keep the call depth shallow: the handler runs on the stack of the task that raised the signal.
 

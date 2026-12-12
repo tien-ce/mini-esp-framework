@@ -1,5 +1,6 @@
 #include "core/dispatcher.h"
 #include "core/core_engine.h"
+#include "core/task_priority.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <climits>
@@ -184,7 +185,7 @@ void dispatcher_init(void) {
         "DispatcherTask",
         4096,
         NULL,
-        5,
+        TASK_PRIORITY_DISPATCHER,
         &s_dispatcher_task_handle,
         1
     );

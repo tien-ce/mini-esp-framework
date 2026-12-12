@@ -3,6 +3,7 @@
 #include "core/core_engine.h"
 #include "scripting/builtins/built_in.h"
 #include "TienInterpreter.h"
+#include "core/task_priority.h"
 #include <Arduino.h>
 #include <esp_task_wdt.h>
 #include <unordered_map>
@@ -595,7 +596,7 @@ void log_task_start(void) {
         "LogTask",
         4096,
         NULL,
-        5,
+        TASK_PRIORITY_COMMAND,
         NULL,
         1
     );

@@ -41,13 +41,23 @@ static const char* AVAILABLE_PIN_OPTIONS[] = {
     "I2C SDA",
     "I2C SCL",
     "ADC Input",
-    "E3FR2C1_IN",
-    "SERIAL1_TX",
-    "SERIAL2_TX",
-    "SERIAL1_RX",
-    "SERIAL2_RX",
-    "SERIAL1_DE",
-    "SERIAL2_DE",
+    "PHOTO1_IN",
+    /* UART */
+    "SERIAL_UART1_TX",
+    "SERIAL_UART1_RX",
+    "SERIAL_UART1_DE",
+     
+    "SERIAL_UART2_TX",
+    "SERIAL_UART2_RX",
+    "SERIAL_UART2_DE",
+    /* Modbus */
+    "SERIAL_MODBUS1_TX",
+    "SERIAL_MODBUS1_RX",
+    "SERIAL_MODBUS1_DE",
+
+    "SERIAL_MODBUS2_TX",
+    "SERIAL_MODBUS2_RX",
+    "SERIAL_MODBUS2_DE",
 };
 #define AVAILABLE_PIN_OPTIONS_COUNT (sizeof(AVAILABLE_PIN_OPTIONS) / sizeof(AVAILABLE_PIN_OPTIONS[0]))
 
@@ -77,8 +87,8 @@ static const BoardPinDef BOARD_PINS[] = {
     {15, "GPIO15", "Relay3",    false},
     {16, "GPIO16", "Relay4",    false},
     /* Serial 1: Serial1.begin(baud, config, RX 18, TX 17) */
-    {17, "GPIO17", "SERIAL1_TX", false},
-    {18, "GPIO18", "SERIAL1_RX", false},
+    {17, "GPIO17", "None", false},
+    {18, "GPIO18", "None", false},
     /* 8 inputs, connector INPUT pins 1..8 */
     {47, "GPIO47", "None",      false},
     {48, "GPIO48", "None",      false},
@@ -119,11 +129,11 @@ static const BoardPinDef BOARD_PINS[] = {
     {14, "GPIO14", "Relay5",       false},
     {21, "GPIO21", "Relay6",       false},
     /* Serial 1 (default): Serial1.begin(baud, config, RX 18, TX 17) */
-    {17, "GPIO17", "SERIAL1_TX",   false},
-    {18, "GPIO18", "SERIAL1_RX",   false},
+    {17, "GPIO17", "None",   false},
+    {18, "GPIO18", "None",   false},
     /* Serial 2 (default): Serial2.begin(baud, config, RX 2, TX 1) */
-    {1,  "GPIO1",  "SERIAL2_TX",   false},
-    {2,  "GPIO2",  "SERIAL2_RX",   false},
+    {1,  "GPIO1",  "None",   false},
+    {2,  "GPIO2",  "None",   false},
     /* Inputs, connector INPUT pins 1..8; pins 4..6 (GPIO35..37) are taken
      * by the octal PSRAM below and must stay cut from the board */
     {47, "GPIO47", "None",         false},
@@ -172,9 +182,45 @@ static const BoardPinDef BOARD_PINS[] = {
     {15, "GPIO15", "None",        false},
     {16, "GPIO16", "None",        false},
     /* Default RS485 Pins for esp32-rs485-can*/
-    {17, "GPIO17", "SERIAL1_TX",    false},
-    {18, "GPIO18", "SERIAL1_RX",    false},
-    {21, "GPIO21", "SERIAL1_DE",    false},
+    {17, "GPIO17", "None",    false},
+    {18, "GPIO18", "None",    false},
+    {21, "GPIO21", "None",    false},
+};
+#elif BOARD == BOARD_PLC_WROOM32
+/* ESP32-WROOM-32U PLC board: 4 relays, 4 NPN inputs, RS232, RS485, W5500 LAN, SD card */
+static const BoardPinDef BOARD_PINS[] = {
+    /* Programming port USB PRG (UART0 + boot): not for user functions */
+    {0,  "GPIO0",  "BOOT",      true},
+    {1,  "GPIO1",  "UART0_TX",  true},
+    {3,  "GPIO3",  "UART0_RX",  true},
+    /* Ethernet W5500 and SD card share the SPI bus */
+    {19, "GPIO19", "ETH_MISO",  true},
+    {23, "GPIO23", "ETH_MOSI",  true},
+    {18, "GPIO18", "ETH_SCLK",  true},
+    {4,  "GPIO4",  "ETH_CS",    true},
+    {32, "GPIO32", "ETH_INT",   true},
+    {33, "GPIO33", "ETH_RST",   true},
+    {5,  "GPIO5",  "SD_CS",     true},
+    /* 4 relay outputs */
+    {25, "GPIO25", "None",      false},
+    {26, "GPIO26", "None",      false},
+    {27, "GPIO27", "None",      false},
+    {14, "GPIO14", "None",      false},
+    /* NPN transistor output (GPIO12 is a strapping pin: must be low at boot) */
+    {12, "GPIO12", "None",      false},
+    /* Status LED and buzzer */
+    {13, "GPIO13", "None",      false},
+    /* 4 NPN digital inputs (input only pins) */
+    {35, "GPIO35", "None",      false},
+    {34, "GPIO34", "None",      false},
+    {39, "GPIO39", "None",      false},
+    {36, "GPIO36", "None",      false},
+    /* I2C header */
+    {21, "GPIO21", "None",      false},
+    {22, "GPIO22", "None",      false},
+    /* RS232 (DB9): RX 15, TX 2 */
+    {15, "GPIO15", "None",      false},
+    {2,  "GPIO2",  "None",      false},
 };
 #endif
 

@@ -18,8 +18,15 @@
  *     int    system.elapsed_ms(since)   milliseconds from the tick 'since' to now, correct across the wrap
  *                                       (intervals up to about 24.8 days)
  *
+ *   Local time (NTP, synced once Wi-Fi is connected)
+ *     dict   system.time()              {year, month, day, hour, minute, second}; null before the first NTP sync
+ *     string system.time_text()         "YYYY-MM-DD HH:MM:SS"; null before the first NTP sync
+ *
  *   Scripts
- *     bool         system.run(path)     start the .ti file at path as a new script (its name is the path)
+ *     bool         system.run(path, priority)
+ *                                       start the .ti file at path as a new script (its name is the path) with that
+ *                                       FreeRTOS priority: 2 is the usual one, up to 3 recommended (above it a script
+ *                                       that never waits starves the services); raises when out of 0 .. 24
  *     bool         system.stop(name)    ask the script with that name to stop; false when none has that name
  *     list string  system.scripts()     names of the running scripts
  *
@@ -56,6 +63,7 @@
 #include "core/info.h"
 #include "cmd.h"
 #include "services/logger/log_task.h"
+#include "services/time/time_service.h"
 #include "scripting/ti_interpreter.h"
 #include "scripting/module/module_manager.h"
 
@@ -81,6 +89,8 @@ static value_t *system_restart(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_uptime_s(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_uptime_ms(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_elapsed_ms(ti_handle_t handle, value_t **argv, int argc);
+static value_t *system_time(ti_handle_t handle, value_t **argv, int argc);
+static value_t *system_time_text(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_run(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_stop(ti_handle_t handle, value_t **argv, int argc);
 static value_t *system_scripts(ti_handle_t handle, value_t **argv, int argc);
@@ -96,8 +106,8 @@ static SemaphoreHandle_t s_subs_lock = NULL;    /* Written by script threads, re
 
 /** elapsed_ms(since). */
 static const param_t s_elapsed_params[] = { PARAM_INT("since"), };
-/** run(path). */
-static const param_t s_run_params[] = { PARAM_STRING("path"), };
+/** run(path, priority). */
+static const param_t s_run_params[] = { PARAM_STRING("path"), PARAM_INT("priority"), };
 /** stop(name). */
 static const param_t s_stop_params[] = { PARAM_STRING("name"), };
 /** subscribe(handler). */
@@ -113,7 +123,9 @@ static const ti_builtin_def_t s_system_funcs[] = {
     { "uptime_s",     VAL_INT,    NULL,               0, system_uptime_s     },
     { "uptime_ms",    VAL_INT,    NULL,               0, system_uptime_ms    },
     { "elapsed_ms",   VAL_INT,    s_elapsed_params,   1, system_elapsed_ms   },
-    { "run",          VAL_BOOL,   s_run_params,       1, system_run          },
+    { "time",         VAL_DICT,   NULL,               0, system_time         },
+    { "time_text",    VAL_STRING, NULL,               0, system_time_text    },
+    { "run",          VAL_BOOL,   s_run_params,       2, system_run          },
     { "stop",         VAL_BOOL,   s_stop_params,      1, system_stop         },
     { "scripts",      VAL_LIST,   NULL,               0, system_scripts      },
     { "subscribe",    VAL_VOID,   s_subscribe_params, 1, system_subscribe    },
@@ -288,19 +300,81 @@ static value_t *system_elapsed_ms(ti_handle_t handle, value_t **argv, int argc) 
     return val_new_int((int)diff);
 }
 
+/*---- STATIC FUNCTIONS: LOCAL TIME ----*/
+
+/**
+ * @brief Function system.time(): local date and time from the system clock (kept by NTP, see time_service).
+ * @param handle Calling runtime handle, used to raise errors.
+ * @param argv Unused.
+ * @param argc Unused.
+ * @return Dict {year, month, day, hour, minute, second} (month 1..12); null before the first NTP sync;
+ *         NULL after raising an error.
+ */
+static value_t *system_time(ti_handle_t handle, value_t **argv, int argc) {
+    (void)argv;
+    (void)argc;
+
+    // Step 1: read the clock; not synced yet is a normal state, not a script mistake
+    TimeDate_t date;
+    if (!time_service_get_date(&date)) {
+        return val_new_null();
+    }
+
+    // Step 2: build the dict
+    value_t *time = val_new_dict();
+    if (time == NULL) {
+        ti_raise_error(handle, TI_ERR_NO_MEMORY, "system.time: out of memory");
+        return NULL;
+    }
+    info_set(time, "year",   val_new_int((int)date.year));
+    info_set(time, "month",  val_new_int((int)date.month));
+    info_set(time, "day",    val_new_int((int)date.day));
+    info_set(time, "hour",   val_new_int((int)date.hour));
+    info_set(time, "minute", val_new_int((int)date.minute));
+    info_set(time, "second", val_new_int((int)date.second));
+    return time;
+}
+
+/**
+ * @brief Function system.time_text(): local date and time as text, TIME_TEXT_FORMAT ("YYYY-MM-DD HH:MM:SS").
+ * @return String value; null before the first NTP sync.
+ */
+static value_t *system_time_text(ti_handle_t handle, value_t **argv, int argc) {
+    (void)handle;
+    (void)argv;
+    (void)argc;
+
+    char text[TIME_TEXT_SIZE];
+    if (!time_service_get_text(text, sizeof(text))) {
+        return val_new_null();
+    }
+    return val_new_string(text);
+}
+
 /*---- STATIC FUNCTIONS: SCRIPTS ----*/
 
 /**
- * @brief Function system.run(string path): start the .ti file at path as a new script.
+ * @brief Function system.run(string path, int priority): start the .ti file at path as a new script.
  * @details The script's name is its path (also used by its 'import' lines). A compile error is logged by the new
  *          script's task after this returns, so true only means the script was started.
- * @param argv Arguments: (path). Owned by the interpreter, only read.
- * @return Bool value: false when the file is not a .ti file, cannot be read, or a script with that name runs already.
+ *          Any priority FreeRTOS accepts is allowed: TASK_PRIORITY_LEVEL_SERVICE and below is only a recommendation.
+ * @param handle Calling runtime handle, used to raise errors.
+ * @param argv Arguments: (path, priority). Owned by the interpreter, only read.
+ * @param argc Argument count (unused).
+ * @return Bool value: false when the file is not a .ti file, cannot be read, or a script with that name runs already;
+ *         NULL after raising an error (priority out of 0 .. configMAX_PRIORITIES - 1).
  */
 static value_t *system_run(ti_handle_t handle, value_t **argv, int argc) {
-    (void)handle;
     (void)argc;
-    return val_new_bool(tien_run_file(argv[0]->string_val));
+    int priority = argv[1]->int_val;
+
+    // A priority FreeRTOS cannot create a task with is a script mistake
+    if (priority < 0 || priority >= configMAX_PRIORITIES) {
+        ti_raise_error(handle, TI_ERR_INVALID_ARG, "system.run: priority %d out of range 0 .. %d", priority,
+                       configMAX_PRIORITIES - 1);
+        return NULL;
+    }
+    return val_new_bool(tien_run_file(argv[0]->string_val, (UBaseType_t)priority));
 }
 
 /**

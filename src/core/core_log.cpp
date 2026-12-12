@@ -1,5 +1,6 @@
 /*---- INCLUDES ----*/
 #include "core/core_log.h"
+#include "core/task_priority.h"
 #include <esp_attr.h>
 #include <esp_system.h>
 #include <cstring>
@@ -29,18 +30,6 @@
  *       Serial.println() work this task does (see core_log_dispatch()).
  */
 #define LOG_TASK_STACK_SIZE 4096
-
-/**
- * @brief Priority for the dispatch task.
- * @note On FreeRTOS, HIGHER numbers mean HIGHER priority (the opposite of
- *       "nice" values on Linux). tskIDLE_PRIORITY (0) is the lowest
- *       possible priority, reserved for the built-in idle task that only
- *       ever runs when nothing else is ready. We use idle+1 so the logger
- *       is still above pure idle (it will run and drain the queue), but
- *       below every real application task - logging must never preempt or
- *       starve actual work, only tidy up in the background.
- */
-#define LOG_TASK_PRIORITY (tskIDLE_PRIORITY + 1)
 
 /*---- TYPES ----*/
 /**
@@ -255,8 +244,8 @@ void core_log_init()
     //                               (bytes, on this ESP-IDF-based port).
     //   4. NULL                   - the `pvParameters` the task function
     //                               receives; unused here.
-    //   5. LOG_TASK_PRIORITY      - its scheduling priority (see the
-    //                               define's comment above).
+    //   5. TASK_PRIORITY_LOG_OUTPUT - its scheduling priority (see
+    //                               core/task_priority.h).
     //   6. &logTaskHandle         - where to store a handle to the new
     //                               task, so we could later inspect/delete
     //                               it if needed.
@@ -265,7 +254,7 @@ void core_log_init()
     if (logQueue != NULL && logTaskHandle == NULL) {
         BaseType_t created = xTaskCreate(core_log_dispatch_task, "log_dispatch",
                                           LOG_TASK_STACK_SIZE, NULL,
-                                          LOG_TASK_PRIORITY, &logTaskHandle);
+                                          TASK_PRIORITY_LOG_OUTPUT, &logTaskHandle);
         if (created != pdPASS) {
             // Nothing will ever drain this queue - every future
             // core_log_print() call would just fill it up and then drop

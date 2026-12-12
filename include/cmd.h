@@ -28,14 +28,18 @@
 // ============================================================================
 // 3. MQTT COMMANDS
 // ============================================================================
-#define CMD_MQTT_DATA_TOPIC "DATA_TOPIC"
-#define CMD_MQTT_RPC_TOPIC  "DATA_RPC"
 #define CMD_MQTT_SERVER     "MQTT_SERVER"
 #define CMD_MQTT_PORT       "MQTT_PORT"
 #define CMD_MQTT_USER       "MQTT_USER"
 #define CMD_MQTT_PASSWORD   "MQTT_PASSWORD"
 #define CMD_MQTT_INTERVAL   "MQTT_INTERVAL"
 #define CMD_MQTT_STATUS     "MQTT_STATUS"
+
+// ============================================================================
+// 3b. TIME COMMANDS (time_service.cpp)
+// ============================================================================
+#define CMD_TIME            "TIME"
+#define CMD_TIME_NTP_SERVER "TIME_NTP_SERVER"
 
 // ============================================================================
 // 4. DRIVER COMMANDS

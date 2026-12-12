@@ -27,7 +27,7 @@
 /*---- CONFIG ----*/
 
 #define HTTP_TASK_STACK_SIZE   8192    /* Bytes, stack of each http_task */
-#define HTTP_TASK_PRIORITY     1
+#define HTTP_TASK_PRIORITY     uxTaskPriorityGet(NULL)    /* Same as the calling script: methods run in its task */
 #define HTTP_STOP_POLL_MS      10      /* Poll period for done when the script is stopped mid request */
 
 /*---- STATIC FUNCTION PROTOTYPES ----*/

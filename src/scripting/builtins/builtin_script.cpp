@@ -7,6 +7,7 @@
 #include "TienInterpreter.h"
 #include "core/core_log.h"
 #include "scripting/ti_interpreter.h"
+#include "core/task_priority.h"
 #include <Arduino.h>
 
 /**
@@ -31,7 +32,7 @@ static value_t *built_in_run_script(ti_handle_t handle, value_t **argv, int argc
     const char *name = argv[0]->string_val;
     const char *source_code = argv[1]->string_val;
 
-    tien_run_script(name, source_code);
+    tien_run_script(name, source_code, TASK_PRIORITY_SCRIPT);
     return val_new_bool(true);
 }
 

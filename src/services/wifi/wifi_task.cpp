@@ -4,8 +4,10 @@
 #include "config.h"
 #include "services/wifi/wifi_task.h"
 #include "services/logger/log_task.h"
+#include "services/time/time_service.h"
+#include "core/task_priority.h"
 #include <ESP32Ping.h>
-#include <semphr.h>
+#include <freertos/semphr.h>
 
 /* -------------------------------------------------------------------------- */
 /*                              STATIC VARIABLES                              */
@@ -185,7 +187,8 @@ static void setup_wifi() {
 
     if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
         wifi_state_set(WIFI_STATE_STA);
-        dispatch_signal(SIG_WIFI_CONNECTED); 
+        dispatch_signal(SIG_WIFI_CONNECTED);
+        time_service_on_wifi_connected();    // Network is up: start NTP
         randomSeed(micros());
         LOG_INFO("WiFi connected successfully!");
         LOG_INFO("IP Address: " + WiFi.localIP().toString());
@@ -500,6 +503,7 @@ void vWifiTask(void *pvParameters) {
     /* Wait until system is in normal running state */
     core_state_wait(g_system_state_group, (uint8_t)SYS_NORMAL, portMAX_DELAY);
     loadWifiConfig();
+    time_service_init();    // NTP server from NVS: needed before the first connection starts NTP
 
     // Register WiFi CLI / Web commands
     register_cmd(CMD_WIFI_SSID, wifi_cmd_ssid);
@@ -553,6 +557,7 @@ void vWifiTask(void *pvParameters) {
                 vTaskDelay(pdMS_TO_TICKS(500));
                 if (is_wifi_connected()) {
                     wifi_state_set(WIFI_STATE_STA);
+                    time_service_on_wifi_connected();    // Network is up: start NTP
                     LOG_INFO("WIFI Reconnect Success");
                 }
                 else {
@@ -567,6 +572,7 @@ void vWifiTask(void *pvParameters) {
             if (WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
                 wifi_state_set(WIFI_STATE_STA);
                 dispatch_signal(SIG_WIFI_CONNECTED);
+                time_service_on_wifi_connected();    // Network is up: start NTP
                 LOG_INFO("WiFi link restored. IP: " + WiFi.localIP().toString());
             }
         }
@@ -582,7 +588,7 @@ void wifi_task_start(void) {
         "WifiTask",
         4096,
         NULL,
-        3,
+        TASK_PRIORITY_WIFI,
         NULL,
         1
     );

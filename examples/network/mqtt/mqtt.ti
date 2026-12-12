@@ -1,0 +1,38 @@
+/*
+ * mqtt.ti
+ * MQTT through the network module (docs/mqtt_convention.md):
+ *   - telemetry (DATA) added just before each publish of the MQTT task,
+ *   - a client attribute (ATTR) changed every second,
+ *   - the RPC requests of the server printed and answered ok.
+ *
+ * Keep both handlers short: SIG_MQTT_PUBLISH and an RPC request make the MQTT task wait until the
+ * handler returns.
+ */
+
+import system;
+import network;
+
+int seconds = 0;
+
+/* @brief Called by the firmware with the signal number: add telemetry before each DATA publish. */
+void on_signal(int sig) {
+    if (sig == system.SIG_MQTT_PUBLISH) {
+        network.mqtt_update_telemetry("uptime_s", system.uptime_s());
+    }
+}
+
+/* @brief Called for every request IOT-MONITOR/<MAC>/RPC/REQ/<id>; the dict returned is published on RPC/RES/<id>. */
+dict on_rpc(bytes payload) {
+    print("RPC request: ", payload.to_text());
+    return {"ok": true, "msg": ""};
+}
+
+system.subscribe(on_signal);
+network.mqtt_subscribe_rpc(on_rpc);
+
+// ATTR is published only when a value changes: here once per second
+while (true) {
+    seconds += 1;
+    network.mqtt_update_client_attribute("seconds", seconds);
+    delay(1000);
+}
