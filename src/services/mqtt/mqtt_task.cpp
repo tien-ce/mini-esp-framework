@@ -80,8 +80,8 @@ static bool attrDirty = false;              /* attrDoc changed since the last pu
  * Order matters:
  *   1. mqtt_client_start() connects with the Will (STATUS = "offline", part of the CONNECT
  *      packet), then publishes STATUS = "online".
- *   2. Once connected: publish INFO (retained) and send the attributes again.
- * Runs again after every reconnect, so the monitor always gets "online" and INFO back.
+ *   2. Once connected: set the fixed attributes and send all the attributes again.
+ * Runs again after every reconnect, so the monitor always gets "online" and the attributes back.
  */
 static void connectBroker() {
     /* Step 1: Connect with the settings of mqtt_config */
@@ -90,18 +90,16 @@ static void connectBroker() {
         return;
     }
 
-    /* Step 2a: INFO (retained): who this device is, shown and searched by name in the monitor */
-    JsonDocument info;
-    info["name"]         = getWifiClientID();          /* Set by whoever installs the board; may be empty */
-    info["mac"]          = esp_info_get_mac_str();     /* "AA:BB:CC:DD:EE:FF" */
-    info["ip"]           = WiFi.localIP().toString();
-    info["fw"]           = FW_VERSION_STR;
-    info["board"]        = BOARD_NAME;
-    info["reset_reason"] = esp_info_get_reset_reason(); /* Why the board last restarted, e.g. "PANIC" */
-
-    String payload;
-    serializeJson(info, payload);
-    mqtt_client_publish_info(payload.c_str());         /* A failure is logged by mqtt_client */
+    /* Step 2a: Attributes that change only with a restart: set once per connect. attrDoc keeps them,
+     * so every ATTR message carries them */
+    mqtt_set_attribute("mac", esp_info_get_mac_str());                 /* "AA:BB:CC:DD:EE:FF" */
+    mqtt_set_attribute("fw", FW_VERSION_STR);
+    mqtt_set_attribute("board", BOARD_NAME);
+    mqtt_set_attribute("reset_reason", esp_info_get_reset_reason());   /* Why the board last restarted, e.g. "PANIC" */
+    /* Step 0 + 1:  Publish information of device like attribute each telemetry interval*/
+    String clientID = getWifiClientID();
+    mqtt_set_attribute("clientID", getWifiClientID());
+    mqtt_set_attribute("ip", get_wifi_local_ip());
 
     /* Step 2b: Send the attributes again at the next attribute check: the broker may have
      * lost its retained messages (e.g. restarted without persistence) */
@@ -143,29 +141,10 @@ static void publishAttributes() {
  *        Called only by the MQTT task, every interval.
  */
 static void publishTelemetry() {
-    /* Step 0: clientID and ip are attributes: stored here, sent only when they change.
-     * Called before taking the mutex: mqtt_set_attribute() takes it itself. */
-    String clientID = getWifiClientID();
-    mqtt_set_attribute("clientID", clientID.length() > 0 ? clientID : (String(esp_info_get_model()) + "_" + String(esp_info_get_mac_str())));
-    mqtt_set_attribute("ip", WiFi.localIP().toString());
-
-    /* Step 1: Refresh system metadata under the mutex. The document is NOT cleared:
-     * script/driver values pushed via mqtt_add_telemetry() between publishes must
-     * survive until the next publish; each key is simply overwritten on update. */
-    if (mqttMutex != NULL && xSemaphoreTake(mqttMutex, portMAX_DELAY) == pdTRUE) {
-        mqttDoc["rssi"]     = WiFi.RSSI();
-        mqttDoc["freeHeap"] = ESP.getFreeHeap();
-        mqttDoc["uptime"]   = millis() / 1000;
-
-        /* Release the mutex before dispatching: drivers call mqtt_add_telemetry(),
-         * which takes it again (avoids deadlock and keeps the critical section short). */
-        xSemaphoreGive(mqttMutex);
-    }
-
-    /* Step 2: Let drivers append their telemetry via mqtt_add_telemetry() */
+    /*Let drivers append their telemetry via mqtt_add_telemetry() */
     dispatch_signal_sync(SIG_MQTT_PUBLISH);
 
-    /* Step 3: Re-take the mutex, serialize the payload and publish it (not retained) */
+    /*Re-take the mutex, serialize the payload and publish it (not retained) */
     if (mqttMutex != NULL && xSemaphoreTake(mqttMutex, portMAX_DELAY) == pdTRUE) {
         String jsonBuffer;
         serializeJson(mqttDoc, jsonBuffer);
@@ -248,6 +227,10 @@ void vMqttTask(void *pvParameters) {
         if (mqtt_client_connected() &&
             xTaskGetTickCount() - lastPublish >= pdMS_TO_TICKS(mqtt_config_get()->interval)) {
             lastPublish = xTaskGetTickCount();
+            mqtt_set_attribute("rssi", get_wifi_rssi());
+            mqtt_set_attribute("freeHeap", esp_info_get_free_heap());
+            mqtt_set_attribute("maxBlock", esp_info_get_max_alloc_heap());   /* largest free block: low = fragmented heap */
+            mqtt_set_attribute("up_time", esp_info_get_uptime_sec());
             publishTelemetry();
         }
     }
@@ -333,6 +316,15 @@ bool is_mqtt_connected() {
 /* Same signature as mqtt_client_rpc_cb_t: mqtt_client calls the handler directly */
 void mqtt_set_rpc_handler(mqtt_rpc_handler_t handler) {
     mqtt_client_set_rpc_callback(handler);
+}
+
+/* Same signature as mqtt_client_shared_attr_cb_t: mqtt_client calls the handler directly */
+void mqtt_set_shared_attr_handler(mqtt_shared_attr_handler_t handler) {
+    mqtt_client_set_shared_attr_callback(handler);
+}
+
+unsigned int mqtt_get_shared_attr(uint8_t *buf, size_t size) {
+    return mqtt_client_get_shared_attr(buf, size);
 }
 
 #endif //USE_MQTT

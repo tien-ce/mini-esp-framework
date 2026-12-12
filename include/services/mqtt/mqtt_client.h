@@ -6,11 +6,16 @@
  * @brief MQTT broker connection and the topics of docs/mqtt_convention.md:
  *        IOT-MONITOR/<device_id>/<CHANNEL>.
  *
- * Only the MQTT task calls these functions: they are not thread-safe.
+ * Only the MQTT task calls these functions: they are not thread-safe. Exceptions, callable from any
+ * task: mqtt_client_set_rpc_callback(), mqtt_client_set_shared_attr_callback(),
+ * mqtt_client_get_shared_attr().
  */
 
 #include <stddef.h>
 #include <stdint.h>
+
+/** Longest SHAREDATTR payload kept: the PubSubClient buffer size (topic + payload), so a payload always fits. */
+#define MQTT_CLIENT_SHARED_ATTR_MAX_LEN  2048
 
 /**
  * @brief Called for every RPC request IOT-MONITOR/<device_id>/RPC/REQ/<id>, on the MQTT task,
@@ -43,8 +48,39 @@ typedef bool (*mqtt_client_rpc_cb_t)(const char *id, const uint8_t *payload, uns
 void mqtt_client_set_rpc_callback(mqtt_client_rpc_cb_t cb);
 
 /**
+ * @brief Called for every message on IOT-MONITOR/<device_id>/SHAREDATTR, on the MQTT task,
+ *        inside mqtt_client_loop(). No response is published.
+ *
+ * @param[in] payload JSON object with ALL the shared attributes, NOT NUL-terminated. It points into
+ *                    the PubSubClient buffer, which every mqtt_client_publish_*() overwrites: read
+ *                    (deserialize) it before publishing anything.
+ * @param[in] length  Payload length in bytes.
+ */
+typedef void (*mqtt_client_shared_attr_cb_t)(const uint8_t *payload, unsigned int length);
+
+/**
+ * @brief Sets the function called for every shared attributes message; any task, any time (same
+ *        rule as mqtt_client_set_rpc_callback()).
+ *
+ * @param[in] cb Callback; NULL = the messages are ignored.
+ */
+void mqtt_client_set_shared_attr_callback(mqtt_client_shared_attr_cb_t cb);
+
+/**
+ * @brief Copies the last SHAREDATTR payload received; any task, any time.
+ *
+ * SHAREDATTR is retained: the broker sends it at every connect, maybe before anyone set the callback,
+ * so every message is kept (with or without a callback) for whoever starts later.
+ *
+ * @param[out] buf  Receives the payload, NOT NUL-terminated.
+ * @param[in]  size Size of buf in bytes; MQTT_CLIENT_SHARED_ATTR_MAX_LEN always fits.
+ * @return Payload length in bytes; 0 when none was received yet, or when buf is too small.
+ */
+unsigned int mqtt_client_get_shared_attr(uint8_t *buf, size_t size);
+
+/**
  * @brief Connects to the broker if not connected yet, publishes STATUS = "online", then
- *        subscribes IOT-MONITOR/<device_id>/RPC/REQ/+.
+ *        subscribes IOT-MONITOR/<device_id>/RPC/REQ/+ and IOT-MONITOR/<device_id>/SHAREDATTR.
  *
  * The CONNECT packet carries the Will STATUS = "offline" (retained, QoS 1): the broker publishes
  * it when the device is lost without a DISCONNECT. Call it again after the connection is lost.
@@ -93,13 +129,5 @@ bool mqtt_client_publish_data(const char *json);
  * @return true when sent, false when not connected or the publish failed.
  */
 bool mqtt_client_publish_attribute(const char *json);
-
-/**
- * @brief Publishes who this device is on IOT-MONITOR/<device_id>/INFO (retained).
- *
- * @param[in] json One JSON object, e.g. {"name","mac","ip","fw","board","reset_reason"}.
- * @return true when sent, false when not connected or the publish failed.
- */
-bool mqtt_client_publish_info(const char *json);
 
 #endif // MQTT_CLIENT_H

@@ -94,6 +94,40 @@ typedef bool (*mqtt_rpc_handler_t)(const char *id, const uint8_t *payload, unsig
 void mqtt_set_rpc_handler(mqtt_rpc_handler_t handler);
 
 /* -------------------------------------------------------------------------- */
+/*                           SHARED ATTRIBUTE API                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * @brief Handles one message IOT-MONITOR/<DEVICE_ID>/SHAREDATTR; runs on the MQTT task, which waits
+ *        for it. No response: the handler reports the values it applied with mqtt_set_attribute().
+ *
+ * @param[in] payload JSON object with ALL the shared attributes, NOT NUL-terminated, valid until the
+ *                    handler returns: copy it to keep it.
+ * @param[in] length  Payload length in bytes.
+ */
+typedef void (*mqtt_shared_attr_handler_t)(const uint8_t *payload, unsigned int length);
+
+/**
+ * @brief Sets the shared attribute handler; any task, any time (same rule as mqtt_set_rpc_handler()).
+ *
+ * @param[in] handler Handler; NULL = the messages are ignored.
+ */
+void mqtt_set_shared_attr_handler(mqtt_shared_attr_handler_t handler);
+
+/** Longest payload mqtt_get_shared_attr() gives (= MQTT_CLIENT_SHARED_ATTR_MAX_LEN). */
+#define MQTT_SHARED_ATTR_MAX_LEN  2048
+
+/**
+ * @brief Copies the last SHAREDATTR payload received (retained: it comes at every connect, maybe
+ *        before a handler was set); any task, any time.
+ *
+ * @param[out] buf  Receives the payload, NOT NUL-terminated.
+ * @param[in]  size Size of buf in bytes; MQTT_SHARED_ATTR_MAX_LEN always fits.
+ * @return Payload length in bytes; 0 when none was received yet, or when buf is too small.
+ */
+unsigned int mqtt_get_shared_attr(uint8_t *buf, size_t size);
+
+/* -------------------------------------------------------------------------- */
 /*                              CORE ENGINE API                               */
 /* -------------------------------------------------------------------------- */
 
