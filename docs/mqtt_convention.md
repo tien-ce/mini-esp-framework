@@ -109,6 +109,8 @@ IOT-MONITOR/2884851D5A74/ATTR    {"rssi": -56, "freeHeap": 126068, "relay": true
 - For: values where only the current one matters: board health (`rssi`, `freeHeap`,
   `uptime`), IP, serial, and the real state after a `SHAREDATTR` value or an RPC was
   applied (`relay`, `upper_sv` in use...).
+- What the board tells about itself (`ip`, `fw`, `board`, `reset_reason`...) goes here
+  too: there is **no `INFO` channel** (decided 2026-12-10; the server drops `INFO`).
 - Server: keeps the latest value of each key (`IOT_ATTRIBUTES`, scope `CLIENT`): a new
   message overwrites only the keys it holds, the other keys keep their value. So a
   message may hold **only the changed keys**.
@@ -191,6 +193,6 @@ device -> .../RPC/RES/18   {"ok": false, "msg": "unknown method"}
 
 Not described in this document until decided:
 
-- `INFO`, `ALARM/<code>`: published by the framework (see
+- `ALARM/<code>`: published by the framework (see
   `src/services/mqtt/mqtt_task.cpp`), not handled by the server app yet.
 - The list of RPC methods and shared attribute keys: decided per device profile.
