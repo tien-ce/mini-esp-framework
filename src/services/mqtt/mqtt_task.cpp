@@ -55,8 +55,9 @@ static char mac_id[MQTT_MAC_ID_LEN];
 
 static SemaphoreHandle_t mqttMutex = NULL;  /* Guards mqttDoc, attrDoc and attrDirty */
 
-/* Telemetry JSON, published with mqtt_client_publish_data() every interval. Not cleared after
- * a publish: each key is overwritten when it is updated */
+/* Telemetry JSON, published with mqtt_client_publish_data() every interval, then cleared: each
+ * message holds only the keys written since the previous one (in SIG_MQTT_PUBLISH or any time
+ * between two publishes) */
 static JsonDocument mqttDoc;
 
 /*
@@ -146,9 +147,16 @@ static void publishTelemetry() {
 
     /*Re-take the mutex, serialize the payload and publish it (not retained) */
     if (mqttMutex != NULL && xSemaphoreTake(mqttMutex, portMAX_DELAY) == pdTRUE) {
-        String jsonBuffer;
-        serializeJson(mqttDoc, jsonBuffer);
-        mqtt_client_publish_data(jsonBuffer.c_str());  /* A failure is logged by mqtt_client */
+        /* Nothing written since the last publish: no message (an empty document serializes to "null") */
+        if (mqttDoc.size() > 0) {
+            String jsonBuffer;
+            serializeJson(mqttDoc, jsonBuffer);
+            /* Cleared only once sent: a key not written again is not resent with its old value.
+             * A failed publish keeps the keys for the next interval (logged by mqtt_client) */
+            if (mqtt_client_publish_data(jsonBuffer.c_str())) {
+                mqttDoc.clear();
+            }
+        }
         xSemaphoreGive(mqttMutex);
     }
 }

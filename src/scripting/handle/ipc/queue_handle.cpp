@@ -66,9 +66,14 @@ static value_t *queue_send(ti_handle_t handle, value_t **argv, int argc) {
     ipc_queue_t *q = (ipc_queue_t *)argv[0]->handle_val->ptr;
 
     // Step 1: copy outside the lock: msg belongs to this script, and nobody else knows the copy yet
-    value_t *copy = val_deep_copy(argv[1], TI_MAX_CONTAINER_DEPTH);
-    if (copy == NULL) {
-        ti_raise_error(handle, TI_ERR_NO_MEMORY, "queue.send: out of memory");
+    value_t *copy = NULL;
+    ti_status_t st = val_deep_copy(argv[1], TI_MAX_CONTAINER_DEPTH, &copy);
+    if (st == TI_ERR_LIMIT_EXCEEDED) {
+        ti_raise_error(handle, st, "queue.send: msg nests more than %d lists/dicts or has too many elements", TI_MAX_CONTAINER_DEPTH);
+        return NULL;
+    }
+    if (st != TI_OK) {
+        ti_raise_error(handle, st, "queue.send: out of memory");
         return NULL;
     }
 
