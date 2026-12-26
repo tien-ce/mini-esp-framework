@@ -32,6 +32,9 @@ bool mqtt_init();
 /**
  * @brief Thread-safe API to add a telemetry key-value pair to the MQTT payload.
  *
+ * The pair is sent once, in the next telemetry message: the payload is cleared after every
+ * successful publish, so a key not added again is not resent with its old value.
+ *
  * Supported value types: int, float, bool, const char* (another type: link error, add its
  * instantiation in mqtt_task.cpp).
  * Must not be called while the caller already holds the MQTT mutex.
