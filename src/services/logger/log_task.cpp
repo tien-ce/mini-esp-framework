@@ -210,7 +210,13 @@ static String levelToStr(LogLevel level) {
     }
 }
 
-/** @brief Command handler: Executes multiple semicolon-separated commands sequentially. */
+static void execute_cmd(const String &raw_cmd);
+
+/**
+ * @brief Command handler: Executes multiple semicolon-separated commands sequentially.
+ * @note Runs on vLogTask, so each sub-command is executed directly: vLogTask cannot empty the
+ *       command queue while it is here, and sub-commands beyond the queue length would be dropped.
+ */
 static void backlogHandler(const String &arg) {
     if (arg.length() == 0) {
         LOG_WARNING("Backlog: No commands provided. Format: Backlog <cmd1:arg1>; <cmd2:arg2>; ...");
@@ -235,8 +241,8 @@ static void backlogHandler(const String &arg) {
 
         subCmd.trim();
         if (subCmd.length() > 0) {
-            LOG_DEBUG("Backlog posting sub-command: " + subCmd);
-            postIncomingCommand(subCmd);
+            LOG_DEBUG("Backlog running sub-command: " + subCmd);
+            execute_cmd(subCmd);
         }
     }
 }
@@ -311,7 +317,7 @@ static void execute_cmd(const String &raw_cmd) {
     }
 
     // 2.2. Nhận diện ngầm định (Implicit Backlog): Nếu chuỗi chứa dấu phân cách ';' giữa các lệnh,
-    // tự động kích hoạt backlogHandler để tách nhỏ và đẩy tuần tự từng sub-command vào hàng đợi
+    // tự động kích hoạt backlogHandler để tách nhỏ và chạy tuần tự từng sub-command
     if (cleanCmd.indexOf(';') != -1) {
         backlogHandler(cleanCmd);
         return;
