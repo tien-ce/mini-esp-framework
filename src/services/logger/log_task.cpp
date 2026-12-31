@@ -13,8 +13,8 @@
 /*                             DEFINES & CONSTANTS                            */
 /* -------------------------------------------------------------------------- */
 
-#define SERIAL_BAUDRATE    115200 
-
+#define SERIAL_BAUDRATE     115200 
+#define CMD_QUEUE_SIZE      4
 /* -------------------------------------------------------------------------- */
 /*                            TYPES & STRUCTURES                             */
 /* -------------------------------------------------------------------------- */
@@ -461,7 +461,7 @@ void log_task_init(void) {
     core_log_init();
 
     if (commandQueue == NULL) {
-        commandQueue = xQueueCreate(32, sizeof(CommandPacket));
+        commandQueue = xQueueCreate(CMD_QUEUE_SIZE, sizeof(CommandPacket));
     }
     
 #if defined(ARDUINO_USB_CDC_ON_BOOT) && (ARDUINO_USB_CDC_ON_BOOT > 0)
