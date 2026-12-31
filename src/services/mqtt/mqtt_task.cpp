@@ -270,13 +270,13 @@ bool mqtt_add_telemetry(const String &key, T value) {
 
     /* Step 2: Write the pair into the shared document under the mutex */
     if (xSemaphoreTake(mqttMutex, pdMS_TO_TICKS(MQTT_TELEMETRY_LOCK_TIMEOUT_MS)) != pdTRUE) {
-        LOG_ERROR("mqtt_add_telemetry: mutex timeout for key " + key);
+        LOG_ERROR_STR("mqtt_add_telemetry: mutex timeout for key %s", key.c_str());
         return false;
     }
     mqttDoc[key] = value;
     xSemaphoreGive(mqttMutex);
 
-    LOG_DEBUG("Added telemetry: " + key);
+    LOG_DEBUG_STR("Added telemetry: %s", key.c_str());
     return true;
 }
 
@@ -293,7 +293,7 @@ bool mqtt_set_attribute(const String &key, T value) {
     if (mqttMutex == NULL || key.length() == 0) return false;
 
     if (xSemaphoreTake(mqttMutex, pdMS_TO_TICKS(MQTT_TELEMETRY_LOCK_TIMEOUT_MS)) != pdTRUE) {
-        LOG_ERROR("mqtt_set_attribute: mutex timeout for key " + key);
+        LOG_ERROR_STR("mqtt_set_attribute: mutex timeout for key %s", key.c_str());
         return false;
     }
     /* Step 2: Store and raise the flag only when the value really changed; the MQTT task
