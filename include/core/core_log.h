@@ -26,14 +26,14 @@ enum LogLevel {
 
 /**
  * @brief Callback function type for external log sinks (e.g., WebSockets).
- * @param msg The log message string.
+ * @param msg The log message text, valid only during the call.
  * @param level The log severity level.
  * @note Invoked from the internal log dispatch task's context (see
  *       core_log_init()), NOT from the task that originally called
  *       core_log_print()/LOG(). Implementations must be non-blocking and
  *       must not assume anything about the producer's task/stack.
  */
-typedef void (*LogOutputCallback)(const String &msg, LogLevel level);
+typedef void (*LogOutputCallback)(const char *msg, LogLevel level);
 
 /*---- PUBLIC FUNCTIONS ----*/
 /**

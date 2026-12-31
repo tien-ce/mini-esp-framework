@@ -52,7 +52,7 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsE
 }
 
 /** @brief Log sink: forwards every log line (system and script output) to "/ws" clients, coloured by level. */
-static void web_ws_log_sink(const String &msg, LogLevel level) {
+static void web_ws_log_sink(const char *msg, LogLevel level) {
     if (ws.count() == 0) return;
 
     // Each frame is {"level":"INFO","msg":"..."}; the page picks the color from the level

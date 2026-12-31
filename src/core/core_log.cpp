@@ -26,8 +26,8 @@
  * @note On vanilla FreeRTOS, task stack sizes are given in 32-bit WORDS.
  *       The ESP-IDF port that Arduino-ESP32 is built on redefines this to
  *       be BYTES instead - xTaskCreate() below takes this value as-is.
- *       4096 bytes is generous headroom for the String concatenation +
- *       Serial.println() work this task does (see core_log_dispatch()).
+ *       4096 bytes is generous headroom for the Serial output and the log
+ *       callbacks this task runs (see core_log_dispatch()).
  */
 #define LOG_TASK_STACK_SIZE 4096
 
@@ -112,31 +112,25 @@ static portMUX_TYPE logHistoryLock = portMUX_INITIALIZER_UNLOCKED;
  */
 static void core_log_dispatch(const char *text, LogLevel level)
 {
+    const char *color = NULL;
     switch (level) {
-        case LOG_LEVEL_DEBUG:
-            Serial.println(String(LOG_COLOR_BLUE) + text + LOG_COLOR_RESET);
-            break;
-        case LOG_LEVEL_INFO:
-            Serial.println(String(LOG_COLOR_GREEN) + text + LOG_COLOR_RESET);
-            break;
-        case LOG_LEVEL_WARNING:
-            Serial.println(String(LOG_COLOR_YELLOW) + text + LOG_COLOR_RESET);
-            break;
-        case LOG_LEVEL_ERROR:
-            Serial.println(String(LOG_COLOR_RED) + text + LOG_COLOR_RESET);
-            break;
-        default:
-            break;
+        case LOG_LEVEL_DEBUG:   color = LOG_COLOR_BLUE;   break;
+        case LOG_LEVEL_INFO:    color = LOG_COLOR_GREEN;  break;
+        case LOG_LEVEL_WARNING: color = LOG_COLOR_YELLOW; break;
+        case LOG_LEVEL_ERROR:   color = LOG_COLOR_RED;    break;
+        default: break;
+    }
+    // Printed in pieces: no String is built, so a log line takes nothing from the heap here
+    if (color != NULL) {
+        Serial.print(color);
+        Serial.print(text);
+        Serial.println(LOG_COLOR_RESET);
     }
 
-    // Forward to any registered external sinks (like WebSockets). The
-    // LogOutputCallback signature takes a String, so we build exactly one
-    // here - this heap allocation now happens only on this dedicated task,
-    // never on whatever random task originally called LOG().
-    String msgStr(text);
+    // Forward to any registered external sinks (like WebSockets)
     for (int i = 0; i < MAX_LOG_CALLBACKS; i++) {
         if (logCallbacks[i] != NULL) {
-            logCallbacks[i](msgStr, level);
+            logCallbacks[i](text, level);
         }
     }
 }
